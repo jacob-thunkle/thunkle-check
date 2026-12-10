@@ -1,0 +1,9 @@
+node_modules/
+dist/
+vscode/node_modules/
+vscode/dist/
+*.vsix
+*.snap
+vscode/README.md
+vscode/LICENSE
+vscode/CHANGELOG.md

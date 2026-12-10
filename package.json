@@ -1,0 +1,52 @@
+{
+  "name": "thunkle-check",
+  "version": "0.1.0",
+  "description": "Find Supabase tables without Row Level Security, policies that let anyone in, and secret keys in code. Runs locally.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Jacob Perks <jacob@thunkle.ai> (https://thunkle.ai)",
+  "homepage": "https://thunkle.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jacob-thunkle/thunkle-check"
+  },
+  "bugs": {
+    "url": "https://github.com/jacob-thunkle/thunkle-check/issues"
+  },
+  "private": true,
+  "bin": {
+    "thunkle-check": "dist/cli.js"
+  },
+  "files": [
+    "dist/cli.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "supabase",
+    "rls",
+    "row-level-security",
+    "security",
+    "secrets",
+    "lovable",
+    "bolt",
+    "cursor"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p vscode",
+    "test": "node --test test/*.test.ts",
+    "build:cli": "esbuild src/cli/main.ts --bundle --platform=node --target=node18 --format=esm --outfile=dist/cli.js",
+    "build": "npm run typecheck && npm run build:cli && npm run build:vscode && npm test",
+    "build:vscode": "esbuild vscode/src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --outfile=vscode/dist/extension.js",
+    "package:vscode": "npm run build && cp README.md LICENSE CHANGELOG.md vscode/ && cd vscode && vsce package --no-dependencies --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "esbuild": "^0.25",
+    "typescript": "^5.9",
+    "@types/vscode": "~1.85.0"
+  }
+}

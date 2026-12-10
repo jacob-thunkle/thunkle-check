@@ -1,0 +1,96 @@
+{
+  "name": "supabase-rls-check",
+  "displayName": "Supabase RLS and Key Check",
+  "description": "Flags Supabase tables without Row Level Security, policies that let anyone in, and secret keys in code. Runs locally, sends nothing.",
+  "version": "0.1.0",
+  "publisher": "thunkle",
+  "license": "MIT",
+  "author": {
+    "name": "Jacob Perks",
+    "email": "jacob@thunkle.ai",
+    "url": "https://thunkle.ai"
+  },
+  "homepage": "https://thunkle.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jacob-thunkle/thunkle-check"
+  },
+  "bugs": {
+    "url": "https://github.com/jacob-thunkle/thunkle-check/issues"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "keywords": [
+    "supabase",
+    "rls",
+    "row level security",
+    "postgres",
+    "security",
+    "secrets",
+    "lovable",
+    "bolt",
+    "cursor"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/supabase/**/*.sql",
+    "workspaceContains:**/migrations/**/*.sql",
+    "onLanguage:sql",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:dotenv"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "The checks only read files. Nothing is executed."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "thunkleCheck.run",
+        "title": "Check Supabase RLS and keys",
+        "category": "Thunkle"
+      }
+    ],
+    "configuration": {
+      "title": "Supabase RLS and Key Check",
+      "properties": {
+        "thunkleCheck.exposedSchemas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "public"
+          ],
+          "markdownDescription": "Schemas your Supabase Data API exposes. Add any schema listed under **API settings, Exposed schemas**."
+        },
+        "thunkleCheck.minimumSeverity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "low",
+          "description": "Hide findings below this severity."
+        },
+        "thunkleCheck.checkKeys": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check open files for secret keys (service_role, sb_secret_, Stripe, OpenAI and others)."
+        }
+      }
+    }
+  }
+}

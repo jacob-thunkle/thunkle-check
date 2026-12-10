@@ -1,0 +1,58 @@
+# Draft, not built yet: snapcraft needs Linux (or Multipass/LXD), which this
+# Mac doesn't have set up. Build with `snapcraft pack` on Ubuntu, test with
+# `sudo snap install --dangerous thunkle-check_*.snap`.
+name: thunkle-check
+base: core24
+version: '0.1.0'
+summary: Find Supabase tables without RLS and secret keys in code
+description: |
+  A free checker for the Supabase mistakes I find most often when I audit
+  apps built with AI tools: tables without Row Level Security, policies that
+  let anyone in, policies that trust user_metadata, security definer
+  functions without a fixed search_path, and secret keys (service_role,
+  sb_secret_, Stripe, OpenAI) written into code.
+
+  It reads your migrations and code, runs entirely on your machine and sends
+  nothing anywhere.
+
+  Usage: thunkle-check ./your-project [--json] [--fail-on high|medium|low|never]
+grade: stable
+confinement: strict
+license: MIT
+website: https://thunkle.ai
+contact: jacob@thunkle.ai
+# source-code: set once the public repository exists
+# issues: set once the public repository exists
+
+apps:
+  thunkle-check:
+    command: bin/thunkle-check
+    plugs:
+      - home
+      - removable-media
+
+parts:
+  thunkle-check:
+    plugin: dump
+    source: .
+    # Ubuntu 24.04 ships Node 18, which the bundled CLI targets.
+    stage-packages:
+      - nodejs
+    override-build: |
+      set -eu
+      [ -f dist/cli.js ] || { echo "Run npm run build:cli before snapcraft pack"; exit 1; }
+      mkdir -p "$CRAFT_PART_INSTALL/bin" "$CRAFT_PART_INSTALL/lib"
+      cp dist/cli.js "$CRAFT_PART_INSTALL/lib/thunkle-check.mjs"
+      cp LICENSE "$CRAFT_PART_INSTALL/lib/LICENSE"
+      cat > "$CRAFT_PART_INSTALL/bin/thunkle-check" <<'SH'
+      #!/bin/sh
+      exec "$SNAP/usr/bin/node" "$SNAP/lib/thunkle-check.mjs" "$@"
+      SH
+      chmod +x "$CRAFT_PART_INSTALL/bin/thunkle-check"
+    prime:
+      - bin/thunkle-check
+      - lib/thunkle-check.mjs
+      - lib/LICENSE
+      - usr/bin/node
+      - usr/lib
+      - usr/share/doc
