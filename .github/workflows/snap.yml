@@ -1,0 +1,27 @@
+name: snap
+
+on:
+  push:
+    branches: [main]
+    paths: ["snap/**", "src/**", "package.json", "package-lock.json", ".github/workflows/snap.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: snapcore/action-build@v1
+        id: build
+      - name: Install and smoke test
+        run: |
+          sudo snap install --dangerous ${{ steps.build.outputs.snap }}
+          thunkle-check --help
+          mkdir -p "$HOME/sample/supabase/migrations"
+          printf 'create table public.notes (id uuid primary key, body text);\n' > "$HOME/sample/supabase/migrations/20260101000000_notes.sql"
+          thunkle-check "$HOME/sample" --fail-on never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap
+          path: ${{ steps.build.outputs.snap }}

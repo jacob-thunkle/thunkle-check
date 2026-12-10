@@ -1,5 +1,5 @@
-# Draft, not built yet: snapcraft needs Linux (or Multipass/LXD), which this
-# Mac doesn't have set up. Build with `snapcraft pack` on Ubuntu, test with
+# Builds the CLI from source, so it works on snapcraft.io's build service and
+# in CI. Locally on Ubuntu: `snapcraft pack`, then
 # `sudo snap install --dangerous thunkle-check_*.snap`.
 name: thunkle-check
 base: core24
@@ -21,8 +21,8 @@ confinement: strict
 license: MIT
 website: https://thunkle.ai
 contact: jacob@thunkle.ai
-# source-code: set once the public repository exists
-# issues: set once the public repository exists
+source-code: https://github.com/jacob-thunkle/thunkle-check
+issues: https://github.com/jacob-thunkle/thunkle-check/issues
 
 apps:
   thunkle-check:
@@ -36,11 +36,15 @@ parts:
     plugin: dump
     source: .
     # Ubuntu 24.04 ships Node 18, which the bundled CLI targets.
+    build-packages:
+      - nodejs
+      - npm
     stage-packages:
       - nodejs
     override-build: |
       set -eu
-      [ -f dist/cli.js ] || { echo "Run npm run build:cli before snapcraft pack"; exit 1; }
+      npm ci --no-audit --no-fund
+      npm run build:cli
       mkdir -p "$CRAFT_PART_INSTALL/bin" "$CRAFT_PART_INSTALL/lib"
       cp dist/cli.js "$CRAFT_PART_INSTALL/lib/thunkle-check.mjs"
       cp LICENSE "$CRAFT_PART_INSTALL/lib/LICENSE"
