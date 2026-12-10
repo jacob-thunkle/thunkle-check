@@ -13,7 +13,6 @@
   "bugs": {
     "url": "https://github.com/jacob-thunkle/thunkle-check/issues"
   },
-  "private": true,
   "bin": {
     "thunkle-check": "dist/cli.js"
   },
