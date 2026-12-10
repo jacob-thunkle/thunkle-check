@@ -43,14 +43,19 @@ parts:
     source-checksum:
       - on amd64: sha256/8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
       - on arm64: sha256/9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af
+    # The official build links against libatomic, which core24 doesn't ship.
+    stage-packages:
+      - libatomic1
     organize:
       LICENSE: share/node/LICENSE
     stage:
+      - usr/lib/*/libatomic.so.1*
       - bin/node
       - bin/npm
       - lib/node_modules/npm
       - share/node/LICENSE
     prime:
+      - usr/lib/*/libatomic.so.1*
       - bin/node
       - share/node/LICENSE
 
@@ -68,6 +73,7 @@ parts:
       cp LICENSE "$CRAFT_PART_INSTALL/lib/LICENSE"
       cat > "$CRAFT_PART_INSTALL/bin/thunkle-check" <<'SH'
       #!/bin/sh
+      export LD_LIBRARY_PATH="$SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/aarch64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       exec "$SNAP/bin/node" "$SNAP/lib/thunkle-check.mjs" "$@"
       SH
       chmod +x "$CRAFT_PART_INSTALL/bin/thunkle-check"
