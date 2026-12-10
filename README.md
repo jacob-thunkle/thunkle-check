@@ -60,6 +60,20 @@ With no rule id, the comment silences every rule on that statement or line. In t
 
 ## Command line
 
+Run it without installing anything (needs Node 18 or newer):
+
+```bash
+npx thunkle-check ./your-project
+```
+
+Or install it with Homebrew:
+
+```bash
+brew install jacob-thunkle/tap/thunkle-check
+```
+
+Usage:
+
 ```
 thunkle-check [path] [--json] [--fail-on high|medium|low|never] [--schema name]
 ```
