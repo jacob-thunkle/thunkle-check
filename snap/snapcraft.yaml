@@ -32,17 +32,35 @@ apps:
       - removable-media
 
 parts:
+  # The official Node.js build. Ubuntu's packaged nodejs looks for its
+  # built-in modules under /usr/share/nodejs on the host, which a strictly
+  # confined snap can't see, so it aborts at start-up.
+  node:
+    plugin: dump
+    source:
+      - on amd64: https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz
+      - on arm64: https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.xz
+    source-checksum:
+      - on amd64: sha256/8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
+      - on arm64: sha256/9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af
+    organize:
+      LICENSE: share/node/LICENSE
+    stage:
+      - bin/node
+      - bin/npm
+      - lib/node_modules/npm
+      - share/node/LICENSE
+    prime:
+      - bin/node
+      - share/node/LICENSE
+
   thunkle-check:
+    after: [node]
     plugin: dump
     source: .
-    # Ubuntu 24.04 ships Node 18, which the bundled CLI targets.
-    build-packages:
-      - nodejs
-      - npm
-    stage-packages:
-      - nodejs
     override-build: |
       set -eu
+      export PATH="$CRAFT_STAGE/bin:$PATH"
       npm ci --no-audit --no-fund
       npm run build:cli
       mkdir -p "$CRAFT_PART_INSTALL/bin" "$CRAFT_PART_INSTALL/lib"
@@ -50,13 +68,10 @@ parts:
       cp LICENSE "$CRAFT_PART_INSTALL/lib/LICENSE"
       cat > "$CRAFT_PART_INSTALL/bin/thunkle-check" <<'SH'
       #!/bin/sh
-      exec "$SNAP/usr/bin/node" "$SNAP/lib/thunkle-check.mjs" "$@"
+      exec "$SNAP/bin/node" "$SNAP/lib/thunkle-check.mjs" "$@"
       SH
       chmod +x "$CRAFT_PART_INSTALL/bin/thunkle-check"
     prime:
       - bin/thunkle-check
       - lib/thunkle-check.mjs
       - lib/LICENSE
-      - usr/bin/node
-      - usr/lib
-      - usr/share/doc
