@@ -72,6 +72,14 @@ Or install it with Homebrew:
 brew install jacob-thunkle/tap/thunkle-check
 ```
 
+Or with Docker, mounting your project at `/src`:
+
+```bash
+docker run --rm --network none -v "$PWD":/src ghcr.io/jacob-thunkle/thunkle-check
+```
+
+The image runs as a non-root user and needs no network access, for linux/amd64 and linux/arm64.
+
 Usage:
 
 ```
