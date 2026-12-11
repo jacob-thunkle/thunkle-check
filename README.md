@@ -80,6 +80,13 @@ thunkle-check [path] [--json] [--fail-on high|medium|low|never] [--schema name]
 
 It exits with 1 when there are findings at the `--fail-on` level (high by default), so it can block a merge in CI. `--json` prints the findings for other tools.
 
+On GitHub, the [Supabase RLS and Key Check action](https://github.com/jacob-thunkle/supabase-rls-check-action) runs it for you and puts each finding on the line that caused it:
+
+```yaml
+- uses: actions/checkout@v5
+- uses: jacob-thunkle/supabase-rls-check-action@v1
+```
+
 ## Editor settings
 
 | Setting | Default | |
