@@ -1,0 +1,113 @@
+name: docker
+
+# Every push to main and every pull request builds the image and smoke tests it.
+# A tag like v0.1.1 (matching package.json) or a manual run with "publish"
+# pushes linux/amd64 and linux/arm64 images to ghcr.io/jacob-thunkle/thunkle-check,
+# and to Docker Hub too once the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets exist.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["Dockerfile", ".dockerignore", "src/**", "package.json", "package-lock.json", "tsconfig.json", ".github/workflows/docker.yml"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the image for the version in package.json"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: thunkle-check:test
+      - name: Smoke test
+        run: |
+          set -u
+          img=thunkle-check:test
+          clean="$RUNNER_TEMP/clean/supabase/migrations"
+          leaky="$RUNNER_TEMP/leaky/supabase/migrations"
+          mkdir -p "$clean" "$leaky"
+          printf 'create table public.notes (id uuid primary key, body text);\nalter table public.notes enable row level security;\n' > "$clean/20260101000000_notes.sql"
+          printf 'create table public.notes (id uuid primary key, body text);\n' > "$leaky/20260101000000_notes.sql"
+
+          test "$(docker run --rm --entrypoint id "$img" -u)" != "0"
+          echo "runs as a non-root user"
+
+          docker run --rm --network none -v "$RUNNER_TEMP/clean:/src:ro" "$img"
+          echo "clean project: exit 0"
+
+          set +e
+          docker run --rm --network none -v "$RUNNER_TEMP/leaky:/src:ro" "$img" > out.txt
+          code=$?
+          set -e
+          cat out.txt
+          test "$code" = 1
+          grep -q "rls-not-enabled" out.txt
+          echo "leaky project: exit 1 with rls-not-enabled"
+
+          docker run --rm --network none -v "$RUNNER_TEMP/leaky:/src:ro" "$img" --json --fail-on never | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8")); if (r.findings.length!==1) process.exit(1)'
+          echo "json output: 1 finding"
+
+  publish:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_TOKEN != '' && secrets.DOCKERHUB_USERNAME != '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Work out the version and image names
+        id: meta
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          fi
+          minor="${version%.*}"
+          images=("ghcr.io/jacob-thunkle/thunkle-check")
+          if [ "$HAS_DOCKERHUB" = "true" ]; then images+=("docker.io/$DOCKERHUB_USERNAME/thunkle-check"); fi
+          {
+            echo "version=$version"
+            echo "tags<<EOF"
+            for image in "${images[@]}"; do
+              printf '%s:%s\n%s:%s\n%s:latest\n' "$image" "$version" "$image" "$minor" "$image"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: env.HAS_DOCKERHUB == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
