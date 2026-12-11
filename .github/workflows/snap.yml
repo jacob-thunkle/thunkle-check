@@ -1,17 +1,38 @@
 name: snap
 
+# Every push to main and every pull request builds the snap and smoke tests it.
+# A tag like v0.1.1 also publishes it to the stable channel (the tag must match
+# the version in snap/snapcraft.yaml). A manual run can publish to any channel.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
     paths: ["snap/**", "src/**", "package.json", "package-lock.json", ".github/workflows/snap.yml"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Publish to this channel (none = only build and test)"
+        type: choice
+        options: [none, edge, beta, candidate, stable]
+        default: none
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      snap: ${{ steps.build.outputs.snap }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check the tag matches the snap version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(sed -n "s/^version: *'\{0,1\}\([^']*\)'\{0,1\} *$/\1/p" snap/snapcraft.yaml)"
+          if [ "$want" != "$have" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match snapcraft.yaml version $have" >&2
+            exit 1
+          fi
       - uses: snapcore/action-build@v1
         id: build
       - name: Install and smoke test
@@ -25,3 +46,18 @@ jobs:
         with:
           name: snap
           path: ${{ steps.build.outputs.snap }}
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.channel != 'none')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: snap
+      - uses: snapcore/action-publish@v1
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        with:
+          snap: ${{ needs.build.outputs.snap }}
+          release: ${{ startsWith(github.ref, 'refs/tags/v') && 'stable' || inputs.channel }}
